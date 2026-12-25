@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write  # needed to create a GitHub release
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false  # don't cancel an in-flight release
+
+jobs:
+  release:
+    name: Create release
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          fetch-depth: 0  # need full history to find previous tag
+
+      - name: Determine previous tag
+        id: prev_tag
+        run: |
+          CURRENT_TAG="${GITHUB_REF_NAME}"
+          PREV_TAG="$(git tag --sort=-version:refname | grep -v "^${CURRENT_TAG}$" | head -1)"
+          if [[ -z "$PREV_TAG" ]]; then
+            # First release: use the empty-tree sentinel commit
+            PREV_TAG="$(git rev-list --max-parents=0 HEAD)"
+          fi
+          printf 'prev_tag=%s\n' "$PREV_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        id: notes
+        env:
+          PREV_TAG: ${{ steps.prev_tag.outputs.prev_tag }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          NOTES="$(bash scripts/gen-release-notes.sh "$PREV_TAG" HEAD "$REPO_URL")"
+          # Write to a file to avoid multi-line output escaping issues
+          printf '%s\n' "$NOTES" > /tmp/release-notes.md
+          cat /tmp/release-notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --title "${{ github.ref_name }}" \
+            --notes-file /tmp/release-notes.md \
+            --latest
