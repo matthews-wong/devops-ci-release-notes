@@ -1,5 +1,5 @@
 ACTIONLINT_VERSION := 1.7.7
-ACTIONLINT_SHA256  := 887c35a8d8d8f6a58c4de31cffe29e4a0c47dc7cd6f0a881ad52e6b6a60a83ad
+ACTIONLINT_SHA256  := 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
 ACTIONLINT_BIN     := $(HOME)/.local/bin/actionlint
 
 .PHONY: all validate test
