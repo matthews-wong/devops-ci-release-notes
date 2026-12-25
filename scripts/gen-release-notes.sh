@@ -19,7 +19,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 detect_repo_url() {
   local remote
   remote="$(git remote get-url origin 2>/dev/null)" || return 0
-  # Strip .git suffix and convert SSH → HTTPS
+  # Strip .git suffix and convert SSH remote to HTTPS
   remote="${remote%.git}"
   remote="${remote/#git@github.com:/https://github.com/}"
   printf '%s' "$remote"
@@ -57,12 +57,15 @@ fi
 # ---------------------------------------------------------------------------
 
 declare -A BUCKETS        # type -> newline-separated lines
-declare -a BREAKING       # breaking change descriptions
-declare -a UNKNOWN        # lines that don't match the convention
+declare -a BREAKING=()    # breaking change descriptions
+declare -a UNKNOWN=()     # lines that don't match the convention
+
+# Field separator used by git log format (%x1f = ASCII unit separator)
+FS=$'\x1f'
 
 for entry in "${COMMITS[@]}"; do
-  sha="${entry%%$'\x1f'*}"
-  subject="${entry#*$'\x1f'}"
+  sha="${entry%%"$FS"*}"
+  subject="${entry#*"$FS"}"
 
   link="$(commit_url "$sha")"
 
@@ -77,7 +80,7 @@ for entry in "${COMMITS[@]}"; do
   if [[ "$subject" =~ $CONV_RE ]]; then
     type="${BASH_REMATCH[1]}"
     scope="${BASH_REMATCH[2]}"          # may be empty
-    scope="${scope#(}"; scope="${scope%)"}"
+    scope="${scope#(}"; scope="${scope%)}"
     # Strip the conventional prefix to get the description
     desc="${subject#*: }"
     line="- ${desc} (${link})"
@@ -103,7 +106,7 @@ render_section() {
 }
 
 if [[ ${#BREAKING[@]} -gt 0 ]]; then
-  printf '## ⚠ Breaking Changes\n\n'
+  printf '## BREAKING CHANGES\n\n'
   for b in "${BREAKING[@]}"; do
     printf -- '- %s\n' "$b"
   done
