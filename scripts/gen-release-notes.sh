@@ -127,6 +127,7 @@ render_section "Style"             style
 
 # Any leftover recognised types
 for key in "${!BUCKETS[@]}"; do
+  # shellcheck disable=SC2194
   case " feat fix perf refactor docs test ci build chore revert style " in
     *" $key "*) ;;
     *) render_section "Other: $key" "$key" ;;
